@@ -248,11 +248,9 @@ def render_sidebar_filters(df_jenis: pd.DataFrame, df_prov: pd.DataFrame, df_kab
     st.sidebar.divider()
     st.sidebar.markdown(
         "<div style='font-size:0.78rem; color:#CBD5E1; line-height:1.45;'>"
-        "<strong>Catatan Metodologi:</strong><br>"
-        "- Warna setiap jenis bencana konsisten di seluruh halaman (Banjir=Biru, Gempa=Coklat, Karhutla=Merah, dst.).<br>"
-        "- Kerusakan bangunan dihitung dalam satuan <b>unit</b>; sawah &amp; lahan/hutan dalam <b>Hektar (Ha)</b>.<br>"
-        "- Filter <b>Jenis Bencana</b> hanya berlaku pada data per jenis bencana; "
-        "data provinsi &amp; kab/kota dari BNPB tidak dipisah menurut jenis."
+        "<strong>Catatan Data:</strong><br>"
+        "- Kerusakan bangunan dalam satuan <b>unit</b>; sawah &amp; lahan dalam <b>Hektar (Ha)</b>.<br>"
+        "- Filter jenis bencana tidak berlaku pada data provinsi &amp; kabupaten/kota."
         "</div>",
         unsafe_allow_html=True,
     )

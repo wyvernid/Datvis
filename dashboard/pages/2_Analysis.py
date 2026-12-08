@@ -28,8 +28,8 @@ df_jenis, df_prov, df_kab, df_prov24 = load_data()
 year_range, selected_types, df_j_filt, df_p_filt, df_k_filt = render_sidebar_filters(df_jenis, df_prov, df_kab)
 
 render_page_header(
-    "Analysis: Pola Kejadian, Korban, Infrastruktur, Sebaran & Korelasi",
-    f"Eksplorasi mendalam periode {year_range[0]}–{year_range[1]} dengan pewarnaan jenis bencana yang konsisten.",
+    "Analisis Kejadian, Korban, Infrastruktur & Korelasi",
+    f"Periode {year_range[0]}–{year_range[1]} | Perbandingan jenis bencana, dampak, sebaran wilayah, dan korelasi",
 )
 
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
@@ -111,9 +111,9 @@ with tab1:
 
 # ── TAB 2: Dampak Korban & Kerusakan Infrastruktur ────────────────────────────
 with tab2:
-    st.info(
-        "Prinsip Akurasi Skala: korban meninggal/hilang (ribuan) dipisahkan dari korban terdampak/mengungsi (jutaan), "
-        "serta kerusakan bangunan (satuan unit) dipisahkan dari kerusakan lahan/sawah (satuan Hektar)."
+    st.caption(
+        "Satuan dipisah agar skala akurat: korban meninggal/hilang (ribuan) vs terdampak/mengungsi (jutaan); "
+        "bangunan rusak (unit) vs luas lahan/sawah (hektar)."
     )
 
     col_v1, col_v2 = st.columns(2)
@@ -220,9 +220,8 @@ with tab2:
 # ── TAB 3: Peringkat Provinsi & Kabupaten/Kota (Bar, maks. 15 kategori) ───────
 with tab3:
     st.caption(
-        "Catatan: data provinsi dan kabupaten/kota dari BNPB tidak dipisah menurut jenis bencana, "
-        "sehingga filter jenis bencana tidak memengaruhi tab ini. Angka adalah jumlah kejadian mentah "
-        "(belum dinormalisasi per jumlah penduduk atau luas wilayah)."
+        "Filter jenis bencana tidak memengaruhi data provinsi dan kab/kota. "
+        "Angka kejadian belum dinormalisasi per jumlah penduduk atau luas wilayah."
     )
     top_n = st.slider("Jumlah Wilayah Teratas yang Ditampilkan (Top N):", min_value=5, max_value=15, value=10)
     col_p, col_k = st.columns(2)
@@ -272,10 +271,7 @@ with tab3:
 
 # ── TAB 4: Distribusi (Histogram + Box plot + Binning) ────────────────────────
 with tab4:
-    st.caption(
-        "Pertanyaan: seberapa merata kejadian bencana antar kabupaten/kota? "
-        "Histogram menunjukkan bentuk sebaran, box plot membandingkan sebaran antar provinsi."
-    )
+    st.caption("Sebaran jumlah kejadian bencana antar kabupaten/kota pada periode terpilih.")
     kab_total = (
         df_k_filt.groupby(["Kode_Kabupaten", "Nama_Kabupaten", "Nama_Provinsi"], as_index=False)["Jumlah_Kejadian"].sum()
     )
@@ -354,8 +350,7 @@ with tab4:
 # ── TAB 5: Heatmap korelasi + Scatter plot (Provinsi 2024) ────────────────────
 with tab5:
     st.caption(
-        "Data: 38 provinsi, tahun 2024. 'Fasilitas Umum Rusak' pada dataset provinsi 2024 hanya mencakup "
-        "rumah ibadat, kantor, dan jembatan (faskes & kios tidak tersedia pada dataset ini)."
+        "Data 38 provinsi tahun 2024. Fasilitas umum pada dataset ini mencakup rumah ibadat, kantor, dan jembatan."
     )
     CORR_COLS = {
         "Jumlah_Kejadian": "Kejadian",

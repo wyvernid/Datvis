@@ -26,8 +26,8 @@ df_jenis, df_prov, df_kab, _ = load_data()
 year_range, selected_types, df_j_filt, _, _ = render_sidebar_filters(df_jenis, df_prov, df_kab)
 
 render_page_header(
-    "Overview Kondisi Bencana di Indonesia (2010–2024)",
-    f"Ringkasan nasional periode {year_range[0]}–{year_range[1]} pada {len(selected_types)} kategori jenis bencana terpilih (Portal Data BNPB).",
+    "Overview Bencana di Indonesia (2010–2024)",
+    f"Periode {year_range[0]}–{year_range[1]} | {len(selected_types)} jenis bencana terpilih",
 )
 
 # ── Baris 1: 5 KPI Cards ──────────────────────────────────────────────────────

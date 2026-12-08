@@ -22,8 +22,8 @@ df_jenis, df_prov, df_kab, df_prov24 = load_data()
 year_range, selected_types, df_j_filt, df_p_filt, df_k_filt = render_sidebar_filters(df_jenis, df_prov, df_kab)
 
 render_page_header(
-    "Geographic & Detail: Persebaran Spasial dan Drill-Down Wilayah",
-    "Eksplorasi peta sebaran kejadian dan dampak bencana pada 38 provinsi serta 510 kabupaten/kota dengan kontras tinggi.",
+    "Persebaran Geografis & Detail Wilayah",
+    f"Periode {year_range[0]}–{year_range[1]} | 38 provinsi dan 510 kabupaten/kota",
 )
 
 # ── Bagian 1: Peta Interaktif Berkontras Tinggi ───────────────────────────────
@@ -160,8 +160,7 @@ with st.container(border=True):
     style_plotly(fig_map, height=500, show_legend=True)
     fig_map.update_layout(margin=dict(l=0, r=0, t=48, b=60))
     st.caption(
-        "Ukuran dan warna gelembung = jumlah kejadian mentah (belum dinormalisasi per penduduk/luas wilayah). "
-        "Filter jenis bencana tidak berlaku pada data wilayah."
+        "Ukuran dan warna titik menunjukkan jumlah kejadian mentah (belum dinormalisasi per penduduk/luas wilayah)."
     )
     st.plotly_chart(fig_map, use_container_width=True)
 
