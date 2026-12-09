@@ -199,6 +199,7 @@ def build_master_kabupaten_2010_2024(prov_map: dict[str, str]) -> pd.DataFrame:
 def build_master_provinsi_jenis_2024() -> pd.DataFrame:
     """Menggabungkan 10 dataset Provinsi x Jenis Bencana Tahun 2024."""
     merged = None
+    ref_geo = None
     for metric_name, filename in DATASETS_PROV_2024.items():
         path = RAW_DIR / filename
         df = read_bnpb_sheet2(path)
@@ -207,6 +208,8 @@ def build_master_provinsi_jenis_2024() -> pd.DataFrame:
         df["Nama_Provinsi"] = df["Provinsi"].astype(str).str.strip().str.upper()
         df["Latitude"] = pd.to_numeric(df["Latitude"], errors="coerce")
         df["Longitude"] = pd.to_numeric(df["Longitude"], errors="coerce")
+        if ref_geo is None:
+            ref_geo = df[["Kode_Provinsi", "Nama_Provinsi", "Latitude", "Longitude"]].drop_duplicates("Kode_Provinsi")
 
         # Hanya ambil 9 kolom jenis bencana resmi (abaikan kolom TOTAL jika ada)
         disaster_cols = [c for c in df.columns if c.upper() in DISASTER_TYPES]
@@ -233,6 +236,11 @@ def build_master_provinsi_jenis_2024() -> pd.DataFrame:
                 how="outer",
             )
 
+    if ref_geo is not None:
+        merged = merged.drop(columns=["Nama_Provinsi", "Latitude", "Longitude"]).merge(
+            ref_geo, on="Kode_Provinsi", how="left"
+        )
+
     for c in DATASETS_PROV_2024.keys():
         merged[c] = merged[c].fillna(0).astype(int)
 
@@ -244,7 +252,44 @@ def build_master_provinsi_jenis_2024() -> pd.DataFrame:
     )
     merged["Total_Bangunan_Rusak"] = merged["Rumah_Rusak"] + merged["Total_Fasilitas_Umum_Rusak"]
     merged = merged.sort_values(["Kode_Provinsi", "Jenis_Bencana"]).reset_index(drop=True)
-    return merged
+    front_cols = ["Kode_Provinsi", "Nama_Provinsi", "Latitude", "Longitude", "Jenis_Bencana"]
+    other_cols = [c for c in merged.columns if c not in front_cols]
+    return merged[front_cols + other_cols]
+
+
+def validate_outputs(
+    df_jenis: pd.DataFrame,
+    df_prov: pd.DataFrame,
+    df_kab: pd.DataFrame,
+    df_prov_2024: pd.DataFrame,
+) -> None:
+    """Memvalidasi integritas data akhir (nulls, duplikat kunci, koordinat, nilai negatif, dan anomali)."""
+    checks = [
+        ("master_bencana_jenis_tahun_2010_2024", df_jenis, ["Tahun", "Jenis_Bencana"]),
+        ("master_kejadian_provinsi_2010_2024", df_prov, ["Tahun", "Kode_Provinsi"]),
+        ("master_kejadian_kabupaten_2010_2024", df_kab, ["Tahun", "Kode_Kabupaten"]),
+        ("master_provinsi_jenis_2024", df_prov_2024, ["Kode_Provinsi", "Jenis_Bencana"]),
+    ]
+    for name, df, keys in checks:
+        assert int(df.isna().sum().sum()) == 0, f"{name} masih memiliki missing value!"
+        assert int(df.duplicated(subset=keys).sum()) == 0, f"{name} memiliki duplikat kunci {keys}!"
+        if "Latitude" in df.columns and "Longitude" in df.columns:
+            assert df["Latitude"].between(-11.5, 6.5).all(), f"{name} memiliki Latitude di luar Indonesia!"
+            assert df["Longitude"].between(94.5, 141.5).all(), f"{name} memiliki Longitude di luar Indonesia!"
+        num_cols = [c for c in df.select_dtypes(include="number").columns if c not in ("Tahun", "Latitude", "Longitude")]
+        for col in num_cols:
+            assert (df[col] >= 0).all(), f"{name}.{col} memiliki nilai negatif!"
+
+    # Catatan audit anomali sumber BNPB: Karhutla 2012
+    k2012 = df_jenis.loc[
+        (df_jenis["Tahun"] == 2012) & (df_jenis["Jenis_Bencana"] == "KEBAKARAN HUTAN DAN LAHAN"),
+        "Luas_Lahan_Hutan_Rusak_Ha",
+    ].sum()
+    print(f"Validasi integritas lolos: 0 missing values, 0 duplikat kunci, koordinat valid.")
+    print(
+        f"Catatan audit BNPB: sel Karhutla 2012 = {k2012:,.1f} Ha "
+        f"(99,3% total Karhutla; perlu verifikasi satuan sumber BNPB)."
+    )
 
 
 def main() -> None:
@@ -256,6 +301,8 @@ def main() -> None:
     prov_map = dict(zip(df_prov["Kode_Provinsi"], df_prov["Nama_Provinsi"]))
     df_kab = build_master_kabupaten_2010_2024(prov_map)
     df_prov_2024 = build_master_provinsi_jenis_2024()
+
+    validate_outputs(df_jenis, df_prov, df_kab, df_prov_2024)
 
     df_jenis.to_csv(CLEAN_DIR / "master_bencana_jenis_tahun_2010_2024.csv", index=False)
     df_prov.to_csv(CLEAN_DIR / "master_kejadian_provinsi_2010_2024.csv", index=False)

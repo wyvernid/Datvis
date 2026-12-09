@@ -1,7 +1,11 @@
 pandas
+numpy
+scipy
 openpyxl
-plotly
-streamlit
+plotly>=5.24.0
+streamlit>=1.36.0
 matplotlib
 seaborn
 nbformat
+python-docx
+pillow

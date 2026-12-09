@@ -178,14 +178,8 @@ def render_kpi_card(label: str, value: str, subtitle: str, accent: str = "#1D4ED
     )
 
 
-def style_plotly(fig, height: int = 400, show_legend: bool = True, source: str = SOURCE_TEXT):
-    """Menyeragamkan tampilan grafik Plotly dan mencantumkan sumber data di setiap grafik."""
-    fig.add_annotation(
-        text=source,
-        xref="paper", yref="paper", x=0, y=-0.17 if height < 420 else -0.13,
-        showarrow=False, xanchor="left", yanchor="top",
-        font=dict(size=10, color="#64748B"),
-    )
+def style_plotly(fig, height: int = 400, show_legend: bool = True):
+    """Menyeragamkan tampilan grafik Plotly."""
     fig.update_layout(
         height=height,
         template="plotly_white",
@@ -193,7 +187,7 @@ def style_plotly(fig, height: int = 400, show_legend: bool = True, source: str =
         plot_bgcolor="#FFFFFF",
         font=dict(family="Segoe UI, Inter, sans-serif", size=12, color="#1E293B"),
         title_font=dict(size=15, color="#0F233D"),
-        margin=dict(l=20, r=20, t=52, b=55),
+        margin=dict(l=20, r=20, t=52, b=35),
         showlegend=show_legend,
         hoverlabel=dict(bgcolor="#0F233D", font_color="#FFFFFF", font_size=12),
     )
@@ -206,12 +200,19 @@ def _reset_filters(min_year: int, max_year: int, all_types: list[str]):
     """Callback untuk mereset filter global sebelum widget diinstansiasi ulang."""
     st.session_state["year_range"] = (min_year, max_year)
     st.session_state["selected_types"] = list(all_types)
+    st.session_state["exclude_karhutla_2012"] = False
+
+
+def filter_prov_2024(df_prov24: pd.DataFrame, selected_types: list[str]) -> pd.DataFrame:
+    """Memfilter dataset dampak provinsi tahun 2024 menurut jenis bencana terpilih."""
+    if not selected_types:
+        return df_prov24.copy()
+    return df_prov24[df_prov24["Jenis_Bencana"].isin(selected_types)].copy()
 
 
 def render_sidebar_filters(df_jenis: pd.DataFrame, df_prov: pd.DataFrame, df_kab: pd.DataFrame):
     """Menampilkan filter global di sidebar dan mengembalikan dataframe terfilter."""
-    st.sidebar.markdown("### Dashboard Bencana Indonesia")
-    st.sidebar.caption("Sumber: Portal Data BNPB (2010–2024)")
+    st.sidebar.markdown("### Filter Analisis")
     st.sidebar.divider()
 
     min_year = int(df_jenis["Tahun"].min())
@@ -222,6 +223,8 @@ def render_sidebar_filters(df_jenis: pd.DataFrame, df_prov: pd.DataFrame, df_kab
         st.session_state["year_range"] = (min_year, max_year)
     if "selected_types" not in st.session_state:
         st.session_state["selected_types"] = list(all_types)
+    if "exclude_karhutla_2012" not in st.session_state:
+        st.session_state["exclude_karhutla_2012"] = False
 
     year_range = st.sidebar.slider(
         "Rentang Tahun Analisis",
@@ -238,6 +241,15 @@ def render_sidebar_filters(df_jenis: pd.DataFrame, df_prov: pd.DataFrame, df_kab
     if not selected_types:
         selected_types = all_types
 
+    exclude_karhutla_2012 = st.sidebar.checkbox(
+        "Kecualikan anomali Karhutla 2012 (44,04 jt Ha)",
+        key="exclude_karhutla_2012",
+        help=(
+            "Pada sumber BNPB tahun 2012 tercatat 44.041.216,5 Ha dari 49 kejadian "
+            "(99,3% total Karhutla). Aktifkan untuk meninjau kerusakan lahan tanpa lonjakan tersebut."
+        ),
+    )
+
     st.sidebar.button(
         "Reset Filter Global",
         use_container_width=True,
@@ -245,21 +257,19 @@ def render_sidebar_filters(df_jenis: pd.DataFrame, df_prov: pd.DataFrame, df_kab
         args=(min_year, max_year, all_types),
     )
 
-    st.sidebar.divider()
-    st.sidebar.markdown(
-        "<div style='font-size:0.78rem; color:#CBD5E1; line-height:1.45;'>"
-        "<strong>Catatan Data:</strong><br>"
-        "- Kerusakan bangunan dalam satuan <b>unit</b>; sawah &amp; lahan dalam <b>Hektar (Ha)</b>.<br>"
-        "- Filter jenis bencana tidak berlaku pada data provinsi &amp; kabupaten/kota."
-        "</div>",
-        unsafe_allow_html=True,
-    )
-
     df_j_filt = df_jenis[
         (df_jenis["Tahun"].between(year_range[0], year_range[1]))
         & (df_jenis["Jenis_Bencana"].isin(selected_types))
-    ]
-    df_p_filt = df_prov[df_prov["Tahun"].between(year_range[0], year_range[1])]
-    df_k_filt = df_kab[df_kab["Tahun"].between(year_range[0], year_range[1])]
+    ].copy()
+    if exclude_karhutla_2012:
+        mask_2012 = (df_j_filt["Tahun"] == 2012) & (df_j_filt["Jenis_Bencana"] == "KEBAKARAN HUTAN DAN LAHAN")
+        if mask_2012.any():
+            df_j_filt.loc[mask_2012, "Luas_Lahan_Hutan_Rusak_Ha"] = 0.0
+            df_j_filt["Total_Luas_Lahan_Rusak_Ha"] = (
+                df_j_filt["Luas_Sawah_Rusak_Ha"] + df_j_filt["Luas_Lahan_Hutan_Rusak_Ha"]
+            )
+
+    df_p_filt = df_prov[df_prov["Tahun"].between(year_range[0], year_range[1])].copy()
+    df_k_filt = df_kab[df_kab["Tahun"].between(year_range[0], year_range[1])].copy()
 
     return year_range, selected_types, df_j_filt, df_p_filt, df_k_filt

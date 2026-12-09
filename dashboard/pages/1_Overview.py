@@ -39,40 +39,44 @@ total_rumah = int(df_j_filt["Rumah_Rusak"].sum())
 total_lahan = float(df_j_filt["Total_Luas_Lahan_Rusak_Ha"].sum())
 n_years = max(1, year_range[1] - year_range[0] + 1)
 
+periode_str = f"{year_range[0]}–{year_range[1]}"
 k1, k2, k3, k4, k5 = st.columns(5)
 with k1:
     render_kpi_card(
-        "Total Kejadian Bencana",
+        f"Total Kejadian ({periode_str})",
         f"{total_kejadian:,}",
         f"Rata-rata {total_kejadian / n_years:,.0f} kejadian/tahun",
         accent="#1D4ED8",
     )
 with k2:
     render_kpi_card(
-        "Meninggal & Hilang",
+        f"Meninggal & Hilang ({periode_str})",
         f"{total_meninggal_hilang:,}",
         f"{int(df_j_filt['Korban_Meninggal'].sum()):,} meninggal | {int(df_j_filt['Korban_Hilang'].sum()):,} hilang",
         accent="#DC2626",
     )
 with k3:
     render_kpi_card(
-        "Korban Mengungsi",
+        f"Mengungsi ({periode_str})",
         f"{total_mengungsi:,}",
-        f"Terdampak: {int(df_j_filt['Korban_Terdampak'].sum()):,} jiwa",
+        f"Terdampak: {int(df_j_filt['Korban_Terdampak'].sum()):,} (tidak dijumlahkan)",
         accent="#0D9488",
     )
 with k4:
     render_kpi_card(
-        "Bangunan Rusak (Unit)",
-        f"{total_bangunan:,}",
+        f"Bangunan Rusak ({periode_str})",
+        f"{total_bangunan:,} unit",
         f"Rumah: {total_rumah:,} | Fasum: {total_bangunan - total_rumah:,}",
         accent="#78350F",
     )
 with k5:
+    lahan_sub = f"Sawah: {df_j_filt['Luas_Sawah_Rusak_Ha'].sum():,.0f} Ha"
+    if st.session_state.get("exclude_karhutla_2012", False):
+        lahan_sub += " (tanpa Karhutla 2012)"
     render_kpi_card(
-        "Lahan & Sawah Rusak",
+        f"Lahan & Sawah ({periode_str})",
         f"{total_lahan:,.0f} Ha",
-        f"Sawah: {df_j_filt['Luas_Sawah_Rusak_Ha'].sum():,.0f} Ha",
+        lahan_sub,
         accent="#D97706",
     )
 
@@ -114,7 +118,7 @@ with col_left:
                 hovertemplate="Tahun %{x}<br>Kejadian: %{y:,}<extra></extra>",
             )
         )
-        if not is_cum and len(yearly) > 1:
+        if not is_cum and len(yearly) > 1 and yearly["Jumlah_Kejadian"].max() > 0:
             avg_val = yearly["Jumlah_Kejadian"].mean()
             fig_trend.add_hline(
                 y=avg_val,
@@ -130,18 +134,27 @@ with col_left:
                 showarrow=True, arrowhead=2, ay=-35, font=dict(size=11, color=HIGHLIGHT_COLOR),
             )
         fig_trend.update_xaxes(dtick=1, title_text="Tahun")
-        fig_trend.update_yaxes(title_text="Jumlah Kejadian (kejadian)" if not is_cum else "Kumulatif Kejadian (kejadian)", rangemode="tozero")
-        fig_trend.update_layout(title="Tren Kejadian Bencana per Tahun" if not is_cum else "Akumulasi Kejadian Bencana")
+        fig_trend.update_yaxes(
+            title_text="Kejadian Tahunan (kejadian/tahun)" if not is_cum else f"Akumulasi Sejak {year_range[0]} (kejadian)",
+            rangemode="tozero",
+        )
+        fig_trend.update_layout(
+            title=(
+                f"Tren Kejadian Tahunan ({year_range[0]}–{year_range[1]})"
+                if not is_cum
+                else f"Tren Akumulasi Kumulatif ({year_range[0]} s.d. Tahun Terpilih)"
+            )
+        )
         style_plotly(fig_trend, height=390, show_legend=False)
         st.plotly_chart(fig_trend, use_container_width=True)
 
 with col_right:
     with st.container(border=True):
-        c_head2, c_ctrl2 = st.columns([1.6, 1])
+        c_head2, c_ctrl2 = st.columns([1.4, 1.2])
         c_head2.markdown("<div class='section-title'>Komposisi Jenis Bencana</div>", unsafe_allow_html=True)
         comp_mode = c_ctrl2.radio(
             "Bentuk Grafik",
-            ["Bar", "Pie"],
+            ["Horizontal Bar", "Pie (Top 4)"],
             horizontal=True,
             label_visibility="collapsed",
         )
@@ -151,7 +164,7 @@ with col_right:
             .sum()
             .sort_values("Jumlah_Kejadian", ascending=True)
         )
-        if comp_mode == "Bar":
+        if comp_mode == "Horizontal Bar":
             # Warna konsisten per jenis bencana (Banjir=Biru, Gempa=Coklat, Karhutla=Merah, dst.)
             fig_comp = px.bar(
                 comp,

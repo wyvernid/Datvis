@@ -392,9 +392,11 @@ def build_report():
     add_body(
         doc,
         "Catatan keterbatasan data: (1) total kejadian sedikit berbeda antar tabel sumber BNPB (45.515 per jenis; 45.560 "
-        "per provinsi; 46.148 per kab/kota) karena tiap berkas direkap terpisah; (2) data provinsi/kabupaten tidak "
-        "dipisah per jenis bencana; (3) Total_Fasilitas_Umum_Rusak pada dataset provinsi 2024 hanya memuat rumah ibadat, "
-        "kantor, dan jembatan; serta (4) angka kejadian belum dinormalisasi terhadap jumlah penduduk atau luas wilayah."
+        "per provinsi; 46.148 per kab/kota) karena sesuai aturan Sheet Keterangan BNPB, kejadian lintas wilayah dihitung "
+        "satu kali di level nasional namun dihitung di tiap provinsi/kabupaten terdampak; (2) data provinsi/kabupaten "
+        "2010–2024 tidak dipisah per jenis bencana; (3) Total_Fasilitas_Umum_Rusak pada dataset provinsi 2024 hanya "
+        "memuat rumah ibadat, kantor, dan jembatan; serta (4) angka kejadian belum dinormalisasi terhadap jumlah "
+        "penduduk atau luas wilayah.",
     )
 
     # ── BAB 3 DATA PREPARATION ────────────────────────────────────────────────
@@ -405,7 +407,7 @@ def build_report():
         ("Ekstraksi Sheet Data: ", "Setiap berkas Excel BNPB memiliki Sheet 1 berupa glosarium dan Sheet 2 berupa tabel utama. Pembacaan dilakukan pada sheet_name=1 dengan header=1."),
         ("Penghapusan Baris Kosong dan Baris TOTAL: ", "Baris kosong di akhir tabel serta baris rekapitulasi TOTAL (dengan kode wilayah kosong) dihapus untuk mencegah penghitungan ganda."),
         ("Standardisasi Teks dan Kode Wilayah: ", "Nama jenis bencana, provinsi, dan kabupaten diseragamkan ke huruf kapital tanpa spasi berlebih. Kode provinsi diformat 2 digit (zfill(2)) dan kode kabupaten 4 digit (zfill(4))."),
-        ("Penanganan Missing Value dan Nilai Nol: ", "Nilai kosong pada provinsi baru hasil pemekaran sebelum tahun pembentukannya dikonversi menjadi 0 agar deret waktu utuh, sedangkan nilai 0 pada kejadian/dampak dipertahankan karena merupakan fakta nihil kejadian."),
+        ("Penanganan Missing Value dan Nilai Nol: ", "Verifikasi pada seluruh berkas sumber menunjukkan bahwa sel kosong (NaN) pada tabel nasional maupun provinsi 2024 seluruhnya terjadi pada kombinasi tanpa kejadian bencana (Jumlah_Kejadian = 0), sedangkan tabel lebar provinsi/kabupaten 2010–2024 sudah terisi nol oleh BNPB. Oleh karena itu konversi NaN menjadi 0 tepat dilakukan tanpa menghilangkan kejadian nyata."),
     ]:
         add_numbered(doc, txt, bold_prefix=pre)
 
@@ -423,11 +425,13 @@ def build_report():
     add_h2(doc, "3.3 Pemeriksaan Kualitas Data dan Outlier")
     add_body(
         doc,
-        "Pemeriksaan akhir terhadap keempat tabel master menunjukkan 0 missing value dan 0 baris duplikat. "
-        "Pemeriksaan outlier metode IQR mendeteksi 5 baris ekstrem pada Jumlah_Kejadian (batas atas 1.471), "
-        "10 baris pada Korban_Meninggal (batas atas 235), dan 8 baris pada Rumah_Rusak (batas atas 34.999), "
-        "antara lain Tsunami dan Gempabumi 2018 (Palu-Donggala & Lombok) serta Karhutla 44,35 juta Ha. Seluruh nilai "
-        "ekstrem tersebut dipertahankan karena merupakan kejadian bencana nyata (nilai karhutla ditandai perlu verifikasi definisi)."
+        "Pemeriksaan akhir terhadap keempat tabel master menunjukkan 0 missing value, 0 duplikat kunci, dan seluruh "
+        "koordinat berada pada batas wilayah Indonesia. Analisis outlier metode IQR mendeteksi 5 baris ekstrem pada "
+        "Jumlah_Kejadian (batas atas 1.471), 10 baris pada Korban_Meninggal (batas atas 235), dan 8 baris pada "
+        "Rumah_Rusak (batas atas 34.999), seperti Tsunami dan Gempabumi 2018. Selain itu, audit sel mentah menemukan "
+        "bahwa 99,3% kerusakan lahan Karhutla (44.041.216,5 Ha) berasal dari satu sel tahun 2012 (49 kejadian). Nilai "
+        "asli tetap dipertahankan demi ketertelusuran ke BNPB, namun total tanpa sel 2012 (3.989.005 Ha) turut "
+        "diungkap dan disediakan sebagai toggle pada dashboard.",
     )
 
     # ── BAB 4 EXPLORATORY DATA VISUALIZATION ──────────────────────────────────
@@ -468,7 +472,8 @@ def build_report():
     add_body(
         doc,
         "Alasan pemilihan: Multi-panel bar chart memisahkan skala ribuan jiwa (meninggal & hilang) dari jutaan jiwa (terdampak & mengungsi). "
-        "Interpretasi: Tsunami (7 kejadian) menewaskan 4.570 jiwa dan menghilangkan 739 jiwa, sedangkan Banjir (39,10 juta) dan Kekeringan (23,28 juta) mendominasi korban terdampak."
+        "Interpretasi: Tsunami (7 kejadian) menewaskan 4.570 jiwa dan menghilangkan 739 jiwa, sedangkan Banjir (39,10 juta) dan Kekeringan (23,28 juta) mendominasi korban terdampak. "
+        "Kategori terdampak dan mengungsi dapat saling tumpang tindih sehingga tidak dijumlahkan sebagai korban unik."
     )
     add_figure(doc, "03_korban_per_jenis_bencana.png", "Gambar 4.3 Perbandingan Dampak Korban Manusia Menurut Jenis Bencana.")
 
@@ -484,34 +489,42 @@ def build_report():
     add_body(
         doc,
         "Alasan pemilihan: Pemisahan panel menjaga akurasi satuan unit vs hektar. "
-        "Interpretasi: Gempabumi (297 kejadian) merusak 446.288 rumah (terbanyak), sedangkan Karhutla merusak 44,35 juta Ha lahan (92,3% total luas lahan rusak)."
+        "Interpretasi: Gempabumi (297 kejadian) merusak 446.288 rumah (terbanyak). Pada luas lahan, Karhutla tercatat "
+        "44,35 juta Ha (92,3%), namun 44,04 juta Ha di antaranya berasal dari satu sel tahun 2012 (tanpa sel 2012, "
+        "total seluruh jenis adalah 3,99 juta Ha dan Banjir tertinggi sebesar 2,99 juta Ha)."
     )
     add_figure(doc, "05_kerusakan_bangunan_vs_lahan.png", "Gambar 4.5 Dampak Kerusakan Bangunan (Unit) vs Luas Lahan dan Sawah (Hektar).")
 
     add_h3(doc, "6. Matriks Korelasi Spearman Antar Indikator Dampak (2024)")
     add_body(
         doc,
-        "Alasan pemilihan: Heatmap korelasi Spearman (skala diverging RdYlGn, -1 s.d. +1) memetakan hubungan antar 8 indikator numerik secara simultan dan tahan terhadap outlier. "
-        "Interpretasi: Pasangan korelasi tertinggi ditemukan pada Meninggal vs Luka (r=0,82) dan Kejadian vs Terdampak (r=0,80)."
+        "Alasan pemilihan: Heatmap korelasi Spearman (skala diverging RdYlGn, -1 s.d. +1, n = 38 provinsi) memetakan "
+        "korelasi antar 8 indikator numerik secara simultan dan lebih tahan terhadap outlier dibanding Pearson. "
+        "Interpretasi: Pasangan tertinggi ialah Meninggal vs Luka (r=0,82) dan Kejadian vs Terdampak (r=0,80). "
+        "Pemeriksaan Kejadian vs Rumah Rusak menunjukkan Spearman r=0,515 (n=38) dan r=0,508 (n=36 tanpa nol), "
+        "sedangkan Pearson melonjak ke r=0,691 akibat outlier. Hubungan kuat bukan bukti sebab-akibat."
     )
     add_figure(doc, "06_heatmap_korelasi.png", "Gambar 4.6 Matriks Korelasi Spearman Antar Indikator Dampak (38 Provinsi, 2024).")
 
     add_h3(doc, "7. Hubungan Jumlah Kejadian vs Rumah Rusak per Provinsi (2024)")
     add_body(
         doc,
-        "Alasan pemilihan: Scatter plot 2 variabel (X != Y) dengan skala logaritmik menguji hubungan frekuensi kejadian dan kerusakan hunian. "
-        "Interpretasi: Jawa Barat mencatat kejadian (457) dan rumah rusak (30.228) terbanyak, sedangkan Sumatera Barat (98 kejadian) mengalami kerusakan masif (13.010 rumah)."
+        "Alasan pemilihan: Scatter plot 2 variabel (X != Y) dengan skala logaritmik Y dan garis tren OLS (log10 Y) "
+        "menguji kecenderungan hubungan dengan tetap mempertahankan outlier ekstrem. "
+        "Interpretasi: Jawa Barat mencatat kejadian (457) dan rumah rusak (30.228) terbanyak, sedangkan Sumatera Barat "
+        "(98 kejadian) mengalami kerusakan 13.010 rumah (r Spearman = 0,51, bukan sebab-akibat)."
     )
     add_figure(doc, "07_scatter_kejadian_vs_rumah_rusak_2024.png", "Gambar 4.7 Scatter Plot Kejadian vs Rumah Rusak per Provinsi Tahun 2024.")
 
     add_h3(doc, "8. Distribusi Frekuensi, Binning, dan Box Plot Kabupaten/Kota")
     add_body(
         doc,
-        "Alasan pemilihan: Histogram & binning interval tetap menunjukkan bentuk distribusi, sedangkan Box plot membandingkan median, kuartil, dan outlier antar 6 provinsi dengan kabupaten/kota terbanyak. "
-        "Interpretasi: Sebaran sangat menceng kanan di mana 10% kabupaten/kota teratas menyumbang porsi kejadian terbesar."
+        "Alasan pemilihan: Histogram (Q1=27, Median=57, Q3=112) dan binning interval tetap memperlihatkan sebaran menceng "
+        "kanan pada 510 kabupaten/kota, sedangkan Box plot membandingkan median, kuartil Q1–Q3, dan outlier kab/kota "
+        "pada 6 provinsi terpilih dengan kab/kota terbanyak (jarak vertikal skala log mewakili rasio kelipatan, bukan selisih absolut)."
     )
     add_figure(doc, "08_histogram_distribusi_kabupaten.png", "Gambar 4.8 Histogram dan Binning Total Kejadian pada 510 Kabupaten/Kota.")
-    add_figure(doc, "09_boxplot_provinsi.png", "Gambar 4.9 Box Plot Sebaran Kejadian per Kab/Kota di 6 Provinsi Terbanyak.")
+    add_figure(doc, "09_boxplot_provinsi.png", "Gambar 4.9 Box Plot Sebaran Kejadian per Kab/Kota pada 6 Provinsi Terpilih.")
 
     # ── BAB 5 INTERACTIVE DASHBOARD ───────────────────────────────────────────
     add_h1(doc, "BAB 5 INTERACTIVE DASHBOARD")
@@ -537,12 +550,13 @@ def build_report():
     add_h2(doc, "5.2 Filter, Interaksi, dan Visualisasi Geospasial")
     add_body(
         doc,
-        "Filter global pada sidebar (rentang tahun 2010–2024, multiselect jenis bencana, serta tombol Reset Filter dengan "
-        "callback on_click) memperbarui grafik secara reaktif lintas halaman. Setiap grafik Plotly dilengkapi hover "
-        "tooltip, zoom/pan, serta catatan sumber otomatis. Pada halaman Geographic & Detail, peta geospasial memakai "
-        "koordinat Lintang/Bujur resmi BNPB dengan skala warna sekuensial Oranye-Maroon (#F97316 s.d. #450A0A), "
-        "bingkai marker gelap (#0F172A), dan opasitas 0,82 di atas daratan abu-abu sejuk (#E2E8F0) sehingga titik "
-        "kecil maupun gelembung bertumpuk tetap kontras dan mudah dibaca."
+        "Filter global pada sidebar (rentang tahun 2010–2024, multiselect jenis bencana, toggle pengecualian anomali "
+        "Karhutla 2012, serta tombol Reset Filter on_click) memperbarui grafik secara reaktif. Filter jenis bencana "
+        "berlaku pada ringkasan nasional serta peta dan KPI dampak provinsi tahun 2024 (tetap), dengan peringatan jelas "
+        "bila tahun 2024 berada di luar rentang slider. Pada halaman Geographic & Detail, peta titik lokasi representatif "
+        "(bukan batas administrasi) memakai palet kontras tinggi Oranye-Maroon (#F97316 s.d. #450A0A) dengan bingkai "
+        "gelap (#0F172A), legenda ukuran titik, serta tabel kabupaten/kota berperingkat dan ekspor CSV yang mencantumkan "
+        "periode serta total kejadian."
     )
 
     add_h2(doc, "5.3 Perspektif Big Data (Skala Jutaan Baris)")
@@ -594,10 +608,10 @@ def build_report():
                 "Prioritaskan kesiapsiagaan di klaster wilayah padat sekaligus terapkan normalisasi per kapita pada kajian lanjutan.",
             ],
             [
-                "5. Karhutla menyumbang 92,3% kerusakan lahan (44,35 juta Ha), sementara Kekeringan dan Banjir berdampak pada puluhan juta jiwa.",
+                "5. Karhutla mencatat 44,35 juta Ha kerusakan lahan (99,3% berasal dari satu sel 2012: 44,04 juta Ha); tanpa 2012 total 3,99 juta Ha dipimpin Banjir (2,99 juta Ha).",
                 "Gambar 4.3 (Terdampak) & Gambar 4.5 (Luas Lahan).",
-                "Bencana berdurasi panjang memicu krisis ekologis, pangan, dan air bagi jutaan warga tanpa selalu menimbulkan korban jiwa langsung.",
-                "Intensifkan patroli lahan gambut dan bangun infrastruktur embung/irigasi tahan kekeringan di sentra pangan.",
+                "Nilai ekstrem 2012 memengaruhi agregat lahan secara drastis sehingga perlu ditinjau baik dengan maupun tanpa anomali; sementara Kekeringan & Banjir berdampak pada puluhan juta jiwa.",
+                "Verifikasi pencatatan luas Karhutla 2012 ke sumber BNPB dan perkuat patroli lahan gambut serta irigasi tahan kekeringan.",
             ],
             [
                 "6. Pada 2024, Jawa Barat terbanyak rumah rusak (30.228), sedangkan Sumatera Barat paling fatal (119 meninggal; 109.647 mengungsi) dari 98 kejadian.",
@@ -634,9 +648,10 @@ def build_report():
     add_h2(doc, "7.3 Transparansi Sumber Data (Data Source)")
     add_body(
         doc,
-        "Setiap grafik statis pada notebook maupun grafik interaktif pada dashboard mencantumkan sumber resmi "
-        "'Portal Data BNPB — Data Bencana Indonesia (2010–2024)' beserta tanggal pengambilan data (7 Desember 2026) "
-        "dan repositori kode sumber yang dapat ditelusuri ulang secara terbuka.",
+        "Sumber resmi 'Portal Data BNPB — Data Bencana Indonesia (2010–2024)' beserta tanggal pengambilan data "
+        "(7 Desember 2026) dan tautan repositori kode didokumentasikan secara lengkap pada laporan ini, header "
+        "notebook analisis, dan dokumentasi proyek agar seluruh angka tetap dapat ditelusuri ulang tanpa membebani "
+        "tampilan grafik dashboard dengan teks berulang.",
     )
 
     add_h2(doc, "7.4 Pertimbangan Etis, Konsistensi Warna, dan Keterbatasan")
@@ -647,7 +662,9 @@ def build_report():
         "marker gelap (#0F172A) dan opasitas 0,82 agar kelompok titik padat tetap terbaca tanpa bias visual. Secara etis, "
         "laporan turut mengungkap keterbatasan data agar pembaca tidak menyalahartikan angka: frekuensi mentah wilayah "
         "belum dinormalisasi terhadap jumlah penduduk atau luas wilayah, total kejadian sedikit berbeda antar file sumber "
-        "BNPB, dan filter jenis bencana hanya aktif pada halaman/grafik yang memiliki dimensi jenis bencana.",
+        "BNPB sesuai aturan lintas wilayah, sel Karhutla 2012 bernilai ekstrem dan dapat ditinjau via toggle dashboard, "
+        "korban terdampak dan mengungsi tidak dijumlahkan sebagai korban unik karena dapat tumpang tindih, "
+        "serta korelasi kuat antarindikator tidak disimpulkan sebagai hubungan sebab-akibat.",
     )
 
     # ── BAB 8 KESIMPULAN DAN REKOMENDASI ──────────────────────────────────────
